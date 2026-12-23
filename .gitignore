@@ -1,0 +1,5 @@
+# Original source photos & videos stay local; web-optimized cutouts live in assets/
+/*.jpg
+/*.jpeg
+/*.mp4
+.DS_Store

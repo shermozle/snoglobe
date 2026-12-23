@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The SnoGlobe — Simon, Holly, Louis, Ruby &amp; Foxie</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-aurora" id="bgAurora"></div>
+  <canvas id="ambientCanvas" class="ambient-canvas" aria-hidden="true"></canvas>
+
+  <main class="app-shell">
+    <!-- Left: the snow globe stage -->
+    <section class="stage" aria-label="Interactive snow globe">
+      <header class="stage-header">
+        <div class="brand-pill">
+          <span class="brand-flake">❄️</span>
+          <div>
+            <h1>The SnoGlobe</h1>
+            <p>Simon &bull; Holly &bull; Louis &bull; Ruby &bull; <strong>Foxie</strong></p>
+          </div>
+        </div>
+        <div class="quick-tools">
+          <button id="btnSound" class="icon-btn active" title="Toggle sound effects (M)" aria-label="Toggle sound effects">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><line class="sound-slash" x1="16" y1="9" x2="22" y2="15"/><line class="sound-slash" x1="22" y1="9" x2="16" y2="15"/></svg>
+          </button>
+          <button id="btnMusic" class="icon-btn" title="Toggle festive music box" aria-label="Toggle festive music">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg>
+          </button>
+          <button id="btnSnapshot" class="icon-btn" title="Save a photo of your snow globe" aria-label="Save snapshot">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="globe-wrap" id="globeWrap">
+        <canvas id="globeCanvas" aria-label="Snow globe. Click and drag to shake, or click a family member to poke them."></canvas>
+        <div class="shake-banner" id="shakeBanner" aria-live="polite"></div>
+      </div>
+
+      <div class="stage-footer">
+        <div class="meter-card" title="Shake faster to reach 100% for a MEGA BLIZZARD!">
+          <div class="meter-label">
+            <span>Blizzard-O-Meter</span>
+            <span id="meterText">calm…</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill" id="meterFill"></div>
+          </div>
+        </div>
+        <p class="hint-pill" id="hintPill">Click &amp; drag the globe to shake &bull; Click anyone to poke &bull; Swap outfits in the panel</p>
+      </div>
+    </section>
+
+    <!-- Right: control panel -->
+    <aside class="panel" aria-label="Snow globe controls">
+      <div class="panel-title-row">
+        <h2>Weather &amp; Chaos Controls</h2>
+        <button id="btnReset" class="text-btn" title="Reset everything to sensible defaults">Reset</button>
+      </div>
+
+      <!-- Snow slider -->
+      <div class="control-block">
+        <div class="control-head">
+          <label for="snowRange" class="label-flex"><svg class="ico-sm snow-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="3.3" y1="7" x2="20.7" y2="17"/><line x1="20.7" y1="7" x2="3.3" y2="17"/></svg>Snow Amount</label>
+          <span class="badge" id="snowBadge">Flurry</span>
+        </div>
+        <input type="range" id="snowRange" min="0" max="100" value="45" class="slider slider-snow" />
+        <div class="slider-sub"><span>Zero</span><span id="snowLabel">Light dusting</span><span>Snowpocalypse</span></div>
+      </div>
+
+      <!-- Glitter slider -->
+      <div class="control-block">
+        <div class="control-head">
+          <label for="glitterRange" class="label-flex"><svg class="ico-sm glitter-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.4 8.6L23 12l-8.6 2.4L12 23l-2.4-8.6L1 12l8.6-2.4z"/><path d="M19 2l.9 2.6L22.5 5.5l-2.6.9L19 9l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Glitter Factor</label>
+          <span class="badge badge-gold" id="glitterBadge">20%</span>
+        </div>
+        <input type="range" id="glitterRange" min="0" max="100" value="20" class="slider slider-glitter" />
+        <div class="slider-sub"><span>Respectable</span><span id="glitterLabel">A tasteful shimmer</span><span>Unicorn explosion</span></div>
+      </div>
+
+      <!-- Colours -->
+      <div class="control-block">
+        <div class="control-head">
+          <label class="label-flex"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l5.7 5.7a3.5 3.5 0 1 1-5 0L12 2.7z" fill="currentColor"/><path d="M2 22h20"/></svg>Liquid &amp; Glitter Colours</label>
+        </div>
+        <div class="swatch-grid" id="swatchGrid" role="radiogroup" aria-label="Colour themes"></div>
+        <div class="custom-colors">
+          <label class="color-field">
+            <span>Liquid tint</span>
+            <input type="color" id="colorLiquid" value="#4fb3ff" />
+          </label>
+          <label class="color-field">
+            <span>Glow &amp; glitter</span>
+            <input type="color" id="colorAccent" value="#ffd166" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Hats -->
+      <div class="control-block">
+        <div class="control-head">
+          <label class="label-flex"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c2-6 6-11 12-12-1 5 1 9 4 12"/><rect x="2" y="16" width="20" height="5" rx="2.5" fill="currentColor" fill-opacity="0.35"/><circle cx="16" cy="4.5" r="2.2" fill="currentColor"/></svg>Headwear Situation</label>
+          <span class="badge badge-soft" id="hatBadge">Mixed festive</span>
+        </div>
+        <div class="segmented" id="hatButtons">
+          <button data-hat="festive" class="seg-btn active" title="Santa hats for humans, reindeer antlers for Foxie">Festive</button>
+          <button data-hat="santa" class="seg-btn" title="Everyone gets a Santa hat (yes, Foxie too)">Santa</button>
+          <button data-hat="reindeer" class="seg-btn" title="Antlers for all!">Antlers</button>
+          <button data-hat="elf" class="seg-btn" title="Silly elf hats">Elf</button>
+          <button data-hat="crown" class="seg-btn" title="Sparkly crowns for everyone">Crown</button>
+          <button data-hat="none" class="seg-btn" title="Take the hats off">Off</button>
+        </div>
+      </div>
+
+      <!-- Shake button -->
+      <button id="btnBigShake" class="big-shake-btn">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="7"/><path d="M7 20h10l1-3H6z" fill="currentColor"/><path d="M2 9l1.5-2L5 9M19 9l1.5-2L22 9"/></svg>
+        SHAKE IT LIKE A POLAROID!
+      </button>
+      <p class="shortcut-note">Space = shake &nbsp;|&nbsp; 1–5 = poke family &nbsp;|&nbsp; Click a figurine for outfits</p>
+
+      <!-- Cast -->
+      <div class="control-block cast-block">
+        <div class="control-head">
+          <label class="label-flex"><svg class="ico-sm" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="15.5" rx="5.2" ry="4.2"/><ellipse cx="5.5" cy="10" rx="2" ry="2.7" transform="rotate(-25 5.5 10)"/><ellipse cx="9.3" cy="6.2" rx="2" ry="2.8" transform="rotate(-8 9.3 6.2)"/><ellipse cx="14.7" cy="6.2" rx="2" ry="2.8" transform="rotate(8 14.7 6.2)"/><ellipse cx="18.5" cy="10" rx="2" ry="2.7" transform="rotate(25 18.5 10)"/></svg>Poke the Cast</label>
+          <span class="badge badge-soft">tap name = outfit ↻</span>
+        </div>
+        <div class="cast-list" id="castList"></div>
+      </div>
+
+      <div class="footer-toggles">
+        <label class="toggle-chip" title="Show little wooden name signs in the snow">
+          <input type="checkbox" id="chkLabels" checked /> Name signs
+        </label>
+        <label class="toggle-chip" title="Allow your phone/tablet's physical shaking to shake the globe">
+          <input type="checkbox" id="chkMotion" /> Phone shake
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
