@@ -1,0 +1,27 @@
+{
+  "name": "snoglobe",
+  "version": "1.0.0",
+  "description": "**Live on GitHub Pages:** https://shermozle.github.io/snoglobe/",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "esbuild amplitude-init.js --bundle --minify --format=iife --platform=browser --outfile=amplitude-bundle.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shermozle/snoglobe.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/shermozle/snoglobe/issues"
+  },
+  "homepage": "https://github.com/shermozle/snoglobe#readme",
+  "dependencies": {
+    "@amplitude/unified": "^1.3.8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

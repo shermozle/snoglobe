@@ -3,3 +3,5 @@
 /*.jpeg
 /*.mp4
 .DS_Store
+
+node_modules/
