@@ -88,17 +88,17 @@
       ambient: ['Anyone else thirsty?', 'Love the kegs… I mean snow!']
     },
     {
-      id: 'ruby', name: 'Ruby', role: 'Swiftie & Cake',
+      id: 'ruby', name: 'Ruby', role: 'Ham & Cake',
       outfits: [
-        { src: 'assets/ruby.webp', pivotX: 0.5, hatX: 0.52, hatScale: 0.33 },
+        { src: 'assets/ruby.webp', pivotX: 0.53, hatX: 0.486, hatScale: 0.27, label: 'Ham Mode' },
         { src: 'assets/ruby_cake.webp', pivotX: 0.52, hatX: 0.56, hatScale: 0.23, label: 'Cake Mode' }
       ],
-      hx: 594, hy: 720, drawH: 266,
+      hx: 600, hy: 738, drawH: 288,
       hatStyle: 'santa',
       bubbleColor: '#ff7ac6',
       quotes: [
-        'Shake it off!!', 'I knew you were trouble when you shook me.', 'Swiftie snowstorm activated!',
-        'Welcome to the Snow Eras Tour!', 'Lamington in a blizzard? Yes please.', 'Friendship bracelets for everyone!'
+        'Shake it off!!', 'I knew you were trouble when you shook me.', 'Christmas ham is my personality now.',
+        'Merry Ham-mas!!', 'Swiftie snowstorm activated!', 'Lamington in a blizzard? Yes please.', 'Friendship bracelets for everyone!'
       ],
       ambient: ['The snow matches my era.', 'More sparkles please!']
     },
@@ -1520,7 +1520,7 @@
   }
 
   const SIGN_POS = {
-    louis: [300, 717], simon: [388, 729], foxie: [496, 737], ruby: [602, 730], holly: [694, 717]
+    louis: [300, 717], simon: [388, 729], foxie: [496, 737], ruby: [604, 746], holly: [694, 717]
   };
   function drawNameSign(g, c) {
     if (!showLabels) return;
@@ -1883,13 +1883,14 @@
     drawParticlesLayer(ctx, false);
 
     // Characters sorted back-to-front: louis, holly (back row), ruby, simon (front)
-    const drawOrder = ['louis', 'holly', 'ruby', 'simon'];
+    const drawOrder = ['louis', 'holly', 'simon'];
     for (const id of drawOrder) drawCharacter(ctx, byId(id));
 
     // Snow surface front overlay (hides straight bottom edges of cutouts naturally)
     drawFrontSnowdrift(ctx);
 
-    // Foxie sits proudly ON TOP of the front snowdrift!
+    // Ruby (and her giant ham) and Foxie stand proudly ON the front snowdrift!
+    drawCharacter(ctx, byId('ruby'));
     drawCharacter(ctx, byId('foxie'));
 
     // Name signs
