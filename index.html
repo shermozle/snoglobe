@@ -26,6 +26,9 @@
           </div>
         </div>
         <div class="quick-tools">
+          <button id="btnSettings" class="icon-btn" title="Show / hide settings" aria-label="Show or hide settings">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </button>
           <button id="btnSound" class="icon-btn active" title="Toggle sound effects (M)" aria-label="Toggle sound effects">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><line class="sound-slash" x1="16" y1="9" x2="22" y2="15"/><line class="sound-slash" x1="22" y1="9" x2="16" y2="15"/></svg>
           </button>
@@ -64,12 +67,14 @@
     </section>
 
     <!-- Right: control panel -->
-    <aside class="panel" aria-label="Snow globe controls">
+    <div class="panel-backdrop" id="panelBackdrop"></div>
+    <aside class="panel" id="controlPanel" aria-label="Snow globe controls">
       <div class="panel-title-row">
         <h2>Weather &amp; Chaos Controls</h2>
         <div class="header-actions">
           <button id="btnAbout" class="text-btn about-btn" title="About this snow globe &amp; music credits">About</button>
           <button id="btnReset" class="text-btn" title="Reset everything to sensible defaults">Reset</button>
+          <button id="btnCloseSettings" class="text-btn close-settings-btn" aria-label="Close settings">✕</button>
         </div>
       </div>
 

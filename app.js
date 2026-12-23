@@ -15,6 +15,8 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(window.innerWidth, window.innerHeight) < 900);
+  const PERF_PARTICLE_SCALE = IS_MOBILE ? 0.75 : 1;
 
   function hexToRgb(hex) {
     const h = hex.replace('#', '');
@@ -174,7 +176,7 @@
 
   // Bake a crisp cream-white die-cut sticker outline around a cutout + hit mask
   function bakeSprite(img) {
-    const maxDim = 480;
+    const maxDim = 420;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     const w = Math.round(img.width * scale);
     const h = Math.round(img.height * scale);
@@ -279,7 +281,7 @@
 
     init() {
       if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
         return;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -688,6 +690,8 @@
   // ---------------------------------------------------------------------
   let lastFrame = performance.now();
   let prevGvx = 0, prevGvy = 0;
+  const activeParticles = new Array(TOTAL_P);
+  let nActiveParticles = 0;
 
   function update(dt) {
     time += dt;
@@ -764,15 +768,23 @@
     AudioFX.updateSwoosh(shakeEnergy * 0.85 + (autoShakeTime > 0 ? 0.35 : 0));
 
     // --- Particles ---
-    const activeSnowCount = Math.round(snowVal / 100 * MAX_SNOW);
-    const activeGlitCount = Math.round(glitterVal / 100 * MAX_GLIT);
+    const activeSnowCount = Math.round(snowVal / 100 * MAX_SNOW * PERF_PARTICLE_SCALE);
+    const activeGlitCount = Math.round(glitterVal / 100 * MAX_GLIT * PERF_PARTICLE_SCALE);
+    const dragSnow = Math.exp(-2.1 * dt);
+    const dragGlit = Math.exp(-1.6 * dt);
+    const gravSnowDt = 68 * dt, gravGlitDt = 95 * dt;
+    const swirlBase = gAngleV * 38, swirlAmp = shakeEnergy * 160;
+    const turbAmp = shakeEnergy * 260, timeSway = time * 2.3;
     let settledNow = 0;
+    nActiveParticles = 0;
 
     for (let i = 0; i < TOTAL_P; i++) {
       const p = particles[i];
-      const wantActive = i < MAX_SNOW ? i < activeSnowCount : (i - MAX_SNOW) < activeGlitCount;
+      const isSnow = p.type === 'snow';
+      const wantActive = isSnow ? i < activeSnowCount : (i - MAX_SNOW) < activeGlitCount;
       if (!wantActive) { p.active = false; continue; }
       if (!p.active) spawnParticle(p, Math.random() < 0.55);
+      activeParticles[nActiveParticles++] = p;
 
       if (p.onGround) {
         p.rest += dt;
@@ -793,37 +805,40 @@
       }
 
       // Gravity reduced by water buoyancy, drag, flutter, turbulence
-      const grav = p.type === 'snow' ? 68 : 95;
-      p.vy += grav * dt;
+      p.vy += (isSnow ? gravSnowDt : gravGlitDt);
       p.vx += fluidAx * dt * (0.65 / p.z);
       p.vy += fluidAy * dt * (0.65 / p.z);
 
       // Vortex swirl around globe center during shaking
       const dxC = p.x - CX, dyC = p.y - CY;
-      const swirl = (gAngleV * 38 + shakeEnergy * 160 * Math.sin(time * 2.3 + dyC * 0.01));
+      const swirl = (swirlBase + swirlAmp * Math.sin(timeSway + dyC * 0.01));
       p.vx += (-dyC / R * swirl) * dt * 4.2;
       p.vy += (dxC / R * swirl) * dt * 2.6;
 
-      // Gentle ambient flutter & turbulent curl
+      // Gentle ambient flutter & turbulent curl (skip trig turbulence when calm!)
       const flutter = Math.sin(time * (1.6 + p.z) + p.phase) * 24;
-      const turbX = Math.sin(p.y * 0.025 + time * 7) * Math.cos(p.x * 0.02 - time * 5) * 260 * shakeEnergy;
-      const turbY = Math.cos(p.x * 0.03 + time * 6) * 180 * shakeEnergy;
+      let turbX = 0, turbY = 0;
+      if (shakeEnergy > 0.03) {
+        turbX = Math.sin(p.y * 0.025 + time * 7) * Math.cos(p.x * 0.02 - time * 5) * turbAmp;
+        turbY = Math.cos(p.x * 0.03 + time * 6) * (turbAmp * 0.69);
+      }
       p.vx += (flutter + turbX) * dt;
       p.vy += turbY * dt * 0.5;
 
-      // Fluid drag
-      const drag = Math.exp(-(p.type === 'snow' ? 2.1 : 1.6) * dt);
+      // Fluid drag (precomputed per frame)
+      const drag = isSnow ? dragSnow : dragGlit;
       p.vx *= drag; p.vy *= drag;
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.angle += p.va * dt * (1 + shakeEnergy * 3);
 
-      // Circle glass wall collision
+      // Circle glass wall collision (squared distance avoids hypot on every particle)
       const dx = p.x - CX, dy = p.y - CY;
-      const dist = Math.hypot(dx, dy);
       const maxD = R - 10;
-      if (dist > maxD && dist > 0.001) {
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxD * maxD) {
+        const dist = Math.sqrt(d2);
         const nx = dx / dist, ny = dy / dist;
         p.x = CX + nx * maxD;
         p.y = CY + ny * maxD;
@@ -923,7 +938,7 @@
 
       // keep inside glass
       const dx = b.x - CX, dy = b.y - CY;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.sqrt(dx * dx + dy * dy);
       if (dist > R - b.r - 4) {
         const nx = dx / dist, ny = dy / dist;
         b.x = CX + nx * (R - b.r - 4);
@@ -1619,19 +1634,23 @@
 
   function drawParticlesLayer(g, front) {
     const sparkColors = getSparkleColors();
-    for (let i = 0; i < TOTAL_P; i++) {
-      const p = particles[i];
-      if (!p.active) continue;
+    let curAlpha = 1;
+    g.globalAlpha = 1;
+    for (let i = 0; i < nActiveParticles; i++) {
+      const p = activeParticles[i];
       const isFront = p.z >= 1.0;
       if (isFront !== front) continue;
       if (p.type === 'snow') {
         const s = p.size * 2.4;
-        g.globalAlpha = p.fade * (0.72 + p.z * 0.2);
+        // quantize alpha to 8 steps so globalAlpha rarely needs updating
+        const a = Math.round(p.fade * (0.72 + p.z * 0.2) * 8) / 8;
+        if (a !== curAlpha) { g.globalAlpha = a; curAlpha = a; }
         g.drawImage(snowSprite, p.x - s / 2, p.y - s / 2, s, s);
       } else {
         const tw = 0.55 + 0.45 * Math.sin(time * 13 + p.phase);
         const s = p.size * (0.7 + 0.65 * tw);
-        g.globalAlpha = p.fade * (0.55 + 0.45 * tw);
+        const a = Math.round(p.fade * (0.55 + 0.45 * tw) * 8) / 8;
+        if (a !== curAlpha) { g.globalAlpha = a; curAlpha = a; }
         const col = rainbowMode
           ? hslHex(Math.round(((p.colorIdx * 60 + time * 90) % 360) / 15) * 15, 95, 70)
           : sparkColors[p.colorIdx % sparkColors.length];
@@ -1790,16 +1809,21 @@
   }
 
   function getViewMetrics() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+    const dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 1.6);
     const rect = canvas.getBoundingClientRect();
     const cw = Math.max(1, Math.round(rect.width * dpr));
     const ch = Math.max(1, Math.round(rect.height * dpr));
-    const scale = Math.min(cw, ch) / 1040;
-    const ox = cw / 2 - 500 * scale;
-    const oy = ch / 2 - 488 * scale;
+    const portrait = rect.height > rect.width * 1.05;
+    const fitW = portrait ? 800 : 1040;
+    const fitH = portrait ? 980 : 1040;
+    const scale = Math.min(cw / fitW, ch / fitH);
+    const cxL = 500, cyL = portrait ? 536 : 488;
+    const ox = cw / 2 - cxL * scale;
+    const oy = ch / 2 - cyL * scale;
     return { rect, dpr, cw, ch, scale, ox, oy };
   }
 
+  let tableGlowKey = '', tableGlowGrad = null;
   function render() {
     const vm = getViewMetrics();
     const { cw, ch, scale, ox, oy } = vm;
@@ -1815,12 +1839,16 @@
     if (bgDirty) buildStaticBackdrop();
     if (!pedestalCanvas._built) { buildPedestal(); pedestalCanvas._built = true; }
 
-    // Tabletop glow beneath pedestal
-    const tableGlow = ctx.createRadialGradient(500, 946, 60, 500, 946, 430);
-    tableGlow.addColorStop(0, rgba(liquidColor, 0.18));
-    tableGlow.addColorStop(0.6, rgba(accentColor, 0.06));
-    tableGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = tableGlow;
+    // Tabletop glow beneath pedestal (cached gradient)
+    const glowKey = liquidColor + '|' + accentColor;
+    if (tableGlowKey !== glowKey) {
+      tableGlowKey = glowKey;
+      tableGlowGrad = ctx.createRadialGradient(500, 946, 60, 500, 946, 430);
+      tableGlowGrad.addColorStop(0, rgba(liquidColor, 0.18));
+      tableGlowGrad.addColorStop(0.6, rgba(accentColor, 0.06));
+      tableGlowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    ctx.fillStyle = tableGlowGrad;
     ctx.fillRect(40, 860, 920, 140);
 
     // Tabletop horizontal warm plane (drawn only under globe area)
@@ -1994,11 +2022,10 @@
       const bx = b.x * w + Math.sin(time * 0.25 + i) * 16;
       const by = b.y * h + Math.cos(time * 0.2 + i * 1.7) * 12;
       const pulse = 0.09 + 0.05 * Math.sin(time * 1.3 + i * 2.1);
-      const grad = actx.createRadialGradient(bx, by, 0, bx, by, b.r);
-      grad.addColorStop(0, rgba(b.c, pulse));
-      grad.addColorStop(1, rgba(b.c, 0));
-      actx.fillStyle = grad;
-      actx.beginPath(); actx.arc(bx, by, b.r, 0, Math.PI * 2); actx.fill();
+      const spr = getGlowSprite(b.c);
+      actx.globalAlpha = pulse / 0.85;
+      actx.drawImage(spr, bx - b.r, by - b.r, b.r * 2, b.r * 2);
+      actx.globalAlpha = 1;
     }
     for (const f of ambFlakes) {
       f.y += f.sp * dt / h;
@@ -2275,58 +2302,72 @@
     btnMusic.classList.toggle('active', on);
     btnMusic.title = on ? `Now playing: ${MusicBox.currentTitle()} (click to stop)` : 'Play tinkly public-domain Xmas tunes (music box)';
     musicPill.classList.toggle('hidden', !on);
-    if (on) nowPlayingEl.textContent = MusicBox.currentTitle();
+    const pendingGesture = on && MusicBox.ctx && MusicBox.ctx.state !== 'running';
+    if (on) nowPlayingEl.textContent = pendingGesture ? '♪ Tap to play' : MusicBox.currentTitle();
   }
+  let musicUserWanted = true;
   MusicBox.onSongChange = (title) => {
-    nowPlayingEl.textContent = title;
-    btnMusic.title = `Now playing: ${title} (click to stop)`;
+    if (musicUserWanted) {
+      nowPlayingEl.textContent = title;
+      btnMusic.title = `Now playing: ${title} (click to stop)`;
+    }
   };
 
   btnMusic.addEventListener('click', () => {
     AudioFX.init();
-    if (AudioFX.ctx && AudioFX.ctx.state === 'suspended') AudioFX.ctx.resume();
+    if (AudioFX.ctx && AudioFX.ctx.state === 'suspended') AudioFX.ctx.resume().catch(() => {});
     if (MusicBox.playing) {
+      musicUserWanted = false;
       MusicBox.stop();
       syncMusicUI();
       showToast('🎵 Music box off.');
     } else {
+      musicUserWanted = true;
       MusicBox.start(AudioFX);
       syncMusicUI();
-      showToast(`🎵 Tinkly Xmas tunes: ${MusicBox.currentTitle()} (shuffling public domain carols)`);
+      if (MusicBox.ctx && MusicBox.ctx.state === 'running') {
+        showToast(`🎵 Tinkly Xmas tunes: ${MusicBox.currentTitle()}`);
+      }
     }
   });
 
   document.getElementById('btnNextSong').addEventListener('click', () => {
     if (!MusicBox.playing) return;
+    musicUserWanted = true;
     MusicBox.next();
+    syncMusicUI();
     showToast(`🎵 Next tune: ${MusicBox.currentTitle()}`);
   });
   document.getElementById('btnStopMusic').addEventListener('click', () => {
+    musicUserWanted = false;
     MusicBox.stop();
     syncMusicUI();
   });
 
-  // About dialog
-  const aboutDialog = document.getElementById('aboutDialog');
-  const openAbout = () => {
-    if (typeof aboutDialog.showModal === 'function') {
-      if (!aboutDialog.open) aboutDialog.showModal();
+  // Settings drawer / hide-panel toggle
+  const btnSettings = document.getElementById('btnSettings');
+  const setMobileSettings = open => {
+    document.body.classList.toggle('settings-open', open);
+    btnSettings.classList.toggle('active', open);
+  };
+  btnSettings.addEventListener('click', () => {
+    if (window.innerWidth <= 1020) {
+      setMobileSettings(!document.body.classList.contains('settings-open'));
     } else {
-      aboutDialog.setAttribute('open', '');
+      const hidden = document.body.classList.toggle('hide-panel');
+      btnSettings.classList.toggle('active', !hidden);
     }
-  };
-  const closeAbout = () => {
-    if (typeof aboutDialog.close === 'function' && aboutDialog.open) aboutDialog.close();
-    else aboutDialog.removeAttribute('open');
-  };
-  document.getElementById('btnAbout').addEventListener('click', openAbout);
-  document.getElementById('btnCloseAbout').addEventListener('click', closeAbout);
-  document.getElementById('btnAboutOk').addEventListener('click', closeAbout);
-  aboutDialog.addEventListener('click', e => {
-    const r = aboutDialog.getBoundingClientRect();
-    const inBox = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!inBox) closeAbout();
   });
+  document.getElementById('btnCloseSettings').addEventListener('click', () => setMobileSettings(false));
+  document.getElementById('panelBackdrop').addEventListener('click', () => setMobileSettings(false));
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 1020) {
+      document.body.classList.remove('settings-open');
+    } else {
+      document.body.classList.remove('hide-panel');
+    }
+  });
+  btnSettings.classList.toggle('active', window.innerWidth > 1020);
 
   document.getElementById('btnSnapshot').addEventListener('click', () => {
     try {
@@ -2347,6 +2388,8 @@
 
   // Phone shake toggle
   const chkMotion = document.getElementById('chkMotion');
+  const motionNeedsPermission = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+  if (IS_MOBILE) chkMotion.checked = true;
   chkMotion.addEventListener('change', async () => {
     if (!chkMotion.checked) return;
     try {
@@ -2484,6 +2527,43 @@
     buildCastList();
     updateSnowLabels();
     updateGlitterLabels();
+
+    // Start Xmas music immediately (autoplaying where allowed; armed for first tap on mobile)
+    try {
+      MusicBox.start(AudioFX);
+      syncMusicUI();
+    } catch (e) { console.warn('Music autostart deferred', e); }
+
+    if (AudioFX.ctx) {
+      AudioFX.ctx.addEventListener('statechange', () => syncMusicUI());
+    }
+    const unlockAudio = () => {
+      if (!musicUserWanted || !MusicBox.playing) return;
+      const c = MusicBox.ctx;
+      if (c && c.state !== 'running') c.resume().then(() => { syncMusicUI(); }).catch(() => {});
+    };
+    ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evName =>
+      window.addEventListener(evName, unlockAudio, { passive: true }));
+
+    // Mobile phone shake: pre-enabled; iOS requires permission request from a tap
+    if (IS_MOBILE && motionNeedsPermission) {
+      const requestMotionOnTap = () => {
+        ['pointerdown', 'touchstart', 'click'].forEach(evName => window.removeEventListener(evName, requestMotionOnTap));
+        DeviceMotionEvent.requestPermission().then(res => {
+          chkMotion.checked = (res === 'granted');
+          if (res === 'granted') showToast('📱 Phone shake enabled — shake gently!');
+          else chkMotion.checked = false;
+        }).catch(() => { chkMotion.checked = false; });
+      };
+      ['pointerdown', 'touchstart', 'click'].forEach(evName => window.addEventListener(evName, requestMotionOnTap, { passive: true }));
+    }
+    if (IS_MOBILE) {
+      setTimeout(() => {
+        if (AudioFX.ctx && AudioFX.ctx.state !== 'running') {
+          showToast('🎵 Tap anywhere once for Xmas tunes 📱 (shake enabled!)');
+        }
+      }, 1800);
+    }
 
     // Load all cutout outfit images
     const allSrcs = new Set();

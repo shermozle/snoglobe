@@ -114,6 +114,11 @@ const MusicBox = {
 
   tick() {
     if (!this.playing || !this.ctx || !this.song) return;
+    if (this.ctx.state !== 'running') {
+      // Hold timing cursor ahead of frozen context while autoplay is locked
+      this.loopStart = this.ctx.currentTime + 0.12;
+      return;
+    }
     const now = this.ctx.currentTime;
     const lookahead = now + 0.32;
     const secPerBeat = 60 / this.song.bpm;
@@ -152,7 +157,7 @@ const MusicBox = {
     if (fx) this.fx = fx;
     this.ensureBus();
     if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
 
     const now = this.ctx.currentTime;
     this.bus.gain.cancelScheduledValues(now);
