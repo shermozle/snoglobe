@@ -29,7 +29,7 @@
           <button id="btnSound" class="icon-btn active" title="Toggle sound effects (M)" aria-label="Toggle sound effects">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><line class="sound-slash" x1="16" y1="9" x2="22" y2="15"/><line class="sound-slash" x1="22" y1="9" x2="16" y2="15"/></svg>
           </button>
-          <button id="btnMusic" class="icon-btn" title="Toggle festive music box" aria-label="Toggle festive music">
+          <button id="btnMusic" class="icon-btn" title="Play tinkly public-domain Xmas tunes (music box)" aria-label="Toggle festive music">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg>
           </button>
           <button id="btnSnapshot" class="icon-btn" title="Save a photo of your snow globe" aria-label="Save snapshot">
@@ -53,6 +53,12 @@
             <div class="meter-fill" id="meterFill"></div>
           </div>
         </div>
+        <div class="music-pill hidden" id="musicPill">
+          <span class="eq"><i></i><i></i><i></i></span>
+          <span class="np-title" id="nowPlaying">Jingle Bells</span>
+          <button class="np-btn" id="btnNextSong" title="Skip to a random carol" aria-label="Next random carol"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4l11 8-11 8V4zm12 0h3v16h-3z"/></svg></button>
+          <button class="np-btn" id="btnStopMusic" title="Stop music" aria-label="Stop music">✕</button>
+        </div>
         <p class="hint-pill" id="hintPill">Click &amp; drag the globe to shake &bull; Click anyone to poke &bull; Swap outfits in the panel</p>
       </div>
     </section>
@@ -61,7 +67,10 @@
     <aside class="panel" aria-label="Snow globe controls">
       <div class="panel-title-row">
         <h2>Weather &amp; Chaos Controls</h2>
-        <button id="btnReset" class="text-btn" title="Reset everything to sensible defaults">Reset</button>
+        <div class="header-actions">
+          <button id="btnAbout" class="text-btn about-btn" title="About this snow globe &amp; music credits">About</button>
+          <button id="btnReset" class="text-btn" title="Reset everything to sensible defaults">Reset</button>
+        </div>
       </div>
 
       <!-- Snow slider -->
@@ -145,8 +154,24 @@
     </aside>
   </main>
 
+  <dialog id="aboutDialog" class="about-dialog">
+    <button id="btnCloseAbout" class="about-close" aria-label="Close About dialog">✕</button>
+    <h2>About The SnoGlobe</h2>
+    <p class="about-made">Made in pi harness with K3.2 Flash and the prompt</p>
+    <blockquote class="prompt-box">Build an interactive, web based snow globe depicting a scene involving the four humans (Simon, Holly, Louis, Ruby) and one dog (Foxie) depicted in the photos in this directory (the names and some scene details in the filenames). It should be fun and silly with controls for how much snow, colours and glitter factor. Then you can click-drag to shake the snow globe. Make it fun and lighthearted.</blockquote>
+    <div class="about-credits">
+      <h3>🎵 Tinkly Xmas Tunes</h3>
+      <p>A music-box synthesizer (with stereo ping-pong echo) plays public domain carols at random — Jingle Bells, Silent Night, O Christmas Tree, We Wish You a Merry Christmas, O Come All Ye Faithful, Kling Glöckchen, In Dulci Jubilo and Deck the Halls.</p>
+      <p class="credit-links">Arrangements sourced from <a href="https://github.com/Musikpiraten/public-domain-season-songs" target="_blank" rel="noopener">Musikpiraten/public-domain-season-songs</a> (Unlicense / public domain) and <a href="https://commons.wikimedia.org/wiki/File:Deck_the_Halls.mid" target="_blank" rel="noopener">Wikimedia Commons</a> (CC0).</p>
+      <p class="credit-links">Code: <a href="https://github.com/shermozle/snoglobe" target="_blank" rel="noopener">github.com/shermozle/snoglobe</a></p>
+    </div>
+    <button id="btnAboutOk" class="about-ok">Merry Xmas 🎄</button>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="carols.js"></script>
+  <script src="musicbox.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

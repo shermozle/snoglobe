@@ -400,47 +400,10 @@
       this.tone('triangle', 320, 880, 0.5, 0.1, 0.72);
     },
 
-    // Music box loop: Jingle Bells chorus
-    melody: [
-      [659.25, 0.5], [659.25, 0.5], [659.25, 1.0], [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
-      [659.25, 0.5], [783.99, 0.5], [523.25, 0.5], [587.33, 0.5], [659.25, 2.0],
-      [783.99, 0.5], [783.99, 0.5], [783.99, 1.0], [783.99, 0.5], [783.99, 0.5], [783.99, 1.0],
-      [783.99, 0.5], [880, 0.5], [783.99, 0.5], [659.25, 0.5], [587.33, 1.5], [0, 0.5]
-    ],
-
     toggleMusic(on) {
-      this.musicOn = on;
-      if (on) {
-        this.init();
-        if (!this.ctx) return;
-        let i = 0;
-        const step = () => {
-          if (!this.musicOn) return;
-          const [freq, beats] = this.melody[i % this.melody.length];
-          if (freq > 0) {
-            // music box bell regardless of SFX toggle? Respect music separately:
-            if (this.ctx) {
-              const t = this.ctx.currentTime;
-              const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-              o.type = 'sine'; o.frequency.value = freq * 2;
-              const g2 = this.ctx.createOscillator(), g2g = this.ctx.createGain();
-              g2.frequency.value = freq * 4.03; g2g.gain.value = freq * 0.8;
-              g2g.gain.exponentialRampToValueAtTime(1, t + 0.6);
-              g2g.connect(g2); g2.connect(o.frequency);
-              g.gain.setValueAtTime(0.0001, t);
-              g.gain.linearRampToValueAtTime(0.11, t + 0.012);
-              g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.6, beats * 0.9 + 0.5));
-              o.connect(g); g.connect(this.master);
-              o.start(t); g2.start(t); o.stop(t + 1.8); g2.stop(t + 1.8);
-            }
-          }
-          i++;
-          this.musicTimer = setTimeout(step, beats * 310);
-        };
-        step();
-      } else {
-        clearTimeout(this.musicTimer);
-      }
+      if (typeof MusicBox === 'undefined') return;
+      if (on) MusicBox.start(this);
+      else MusicBox.stop();
     }
   };
 
@@ -2303,10 +2266,65 @@
   });
 
   const btnMusic = document.getElementById('btnMusic');
+  const musicPill = document.getElementById('musicPill');
+  const nowPlayingEl = document.getElementById('nowPlaying');
+
+  function syncMusicUI() {
+    const on = MusicBox.playing;
+    btnMusic.classList.toggle('active', on);
+    btnMusic.title = on ? `Now playing: ${MusicBox.currentTitle()} (click to stop)` : 'Play tinkly public-domain Xmas tunes (music box)';
+    musicPill.classList.toggle('hidden', !on);
+    if (on) nowPlayingEl.textContent = MusicBox.currentTitle();
+  }
+  MusicBox.onSongChange = (title) => {
+    nowPlayingEl.textContent = title;
+    btnMusic.title = `Now playing: ${title} (click to stop)`;
+  };
+
   btnMusic.addEventListener('click', () => {
-    AudioFX.toggleMusic(!AudioFX.musicOn);
-    btnMusic.classList.toggle('active', AudioFX.musicOn);
-    showToast(AudioFX.musicOn ? '🎵 Music box on! Jingle all the way.' : '🎵 Music box off.');
+    AudioFX.init();
+    if (AudioFX.ctx && AudioFX.ctx.state === 'suspended') AudioFX.ctx.resume();
+    if (MusicBox.playing) {
+      MusicBox.stop();
+      syncMusicUI();
+      showToast('🎵 Music box off.');
+    } else {
+      MusicBox.start(AudioFX);
+      syncMusicUI();
+      showToast(`🎵 Tinkly Xmas tunes: ${MusicBox.currentTitle()} (shuffling public domain carols)`);
+    }
+  });
+
+  document.getElementById('btnNextSong').addEventListener('click', () => {
+    if (!MusicBox.playing) return;
+    MusicBox.next();
+    showToast(`🎵 Next tune: ${MusicBox.currentTitle()}`);
+  });
+  document.getElementById('btnStopMusic').addEventListener('click', () => {
+    MusicBox.stop();
+    syncMusicUI();
+  });
+
+  // About dialog
+  const aboutDialog = document.getElementById('aboutDialog');
+  const openAbout = () => {
+    if (typeof aboutDialog.showModal === 'function') {
+      if (!aboutDialog.open) aboutDialog.showModal();
+    } else {
+      aboutDialog.setAttribute('open', '');
+    }
+  };
+  const closeAbout = () => {
+    if (typeof aboutDialog.close === 'function' && aboutDialog.open) aboutDialog.close();
+    else aboutDialog.removeAttribute('open');
+  };
+  document.getElementById('btnAbout').addEventListener('click', openAbout);
+  document.getElementById('btnCloseAbout').addEventListener('click', closeAbout);
+  document.getElementById('btnAboutOk').addEventListener('click', closeAbout);
+  aboutDialog.addEventListener('click', e => {
+    const r = aboutDialog.getBoundingClientRect();
+    const inBox = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inBox) closeAbout();
   });
 
   document.getElementById('btnSnapshot').addEventListener('click', () => {
@@ -2437,7 +2455,12 @@
 
   // Keyboard shortcuts
   window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if ((e.key === 'a' || e.key === 'A') && !e.metaKey && !e.ctrlKey) {
+      if (aboutDialog.open) closeAbout(); else openAbout();
+      return;
+    }
+    if (aboutDialog.open) return;
     if (e.code === 'Space') {
       e.preventDefault();
       btnBigShake.click();
